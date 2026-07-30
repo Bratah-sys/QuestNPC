@@ -1,18 +1,22 @@
 package com.questnpc.network;
 
-import com.questnpc.capability.PlayerQuestProvider;
+import com.questnpc.QuestNPC;
+import com.questnpc.capability.PlayerQuestAttachment;
+import com.questnpc.capability.PlayerQuestProgress;
 import com.questnpc.capability.QuestKey;
 import com.questnpc.capability.QuestRegistry;
 import com.questnpc.entity.QuestNPCEntity;
 import com.questnpc.entity.quest.QuestDefinition;
 import com.questnpc.events.QuestChatHelper;
+import net.fabricmc.fabric.api.networking.v1.FabricPacket;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
+import net.fabricmc.fabric.api.networking.v1.PacketType;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.network.NetworkEvent;
 
 import java.util.UUID;
-import java.util.function.Supplier;
 
 /**
  * Stage 8 (v2.9.8): C→S отказ от квеста из
@@ -25,7 +29,10 @@ import java.util.function.Supplier;
  *
  * <p>Пакет ID 26.
  */
-public class RequestJournalAbandonPacket {
+public class RequestJournalAbandonPacket implements FabricPacket {
+
+    public static final PacketType<RequestJournalAbandonPacket> TYPE = PacketType.create(
+            new ResourceLocation(QuestNPC.MOD_ID, "request_journal_abandon"), RequestJournalAbandonPacket::new);
 
     private final UUID npcUuid;
     private final String questId;
@@ -35,44 +42,44 @@ public class RequestJournalAbandonPacket {
         this.questId = questId;
     }
 
-    public static void encode(RequestJournalAbandonPacket msg, FriendlyByteBuf buf) {
-        buf.writeUUID(msg.npcUuid);
-        buf.writeUtf(msg.questId);
+    public RequestJournalAbandonPacket(FriendlyByteBuf buf) {
+        this.npcUuid = buf.readUUID();
+        this.questId = buf.readUtf();
     }
 
-    public static RequestJournalAbandonPacket decode(FriendlyByteBuf buf) {
-        return new RequestJournalAbandonPacket(buf.readUUID(), buf.readUtf());
+    @Override
+    public void write(FriendlyByteBuf buf) {
+        buf.writeUUID(this.npcUuid);
+        buf.writeUtf(this.questId);
     }
 
-    public static void handle(RequestJournalAbandonPacket msg, Supplier<NetworkEvent.Context> ctxSupplier) {
-        NetworkEvent.Context ctx = ctxSupplier.get();
-        ctx.enqueueWork(() -> {
-            ServerPlayer sp = ctx.getSender();
-            if (sp == null) return;
-            MinecraftServer server = sp.getServer();
-            if (server == null) return;
+    @Override
+    public PacketType<?> getType() {
+        return TYPE;
+    }
 
-            QuestNPCEntity npc = QuestRegistry.lookupNpc(msg.npcUuid, server);
-            // Если NPC не загружен (chunks unloaded) — мы всё равно можем сделать abandon
-            // т.к. ключ известен. Используем lookup как best-effort для получения QuestDefinition
-            // (для chat-сообщения).
-            QuestKey key = new QuestKey(msg.npcUuid, msg.questId);
-            QuestDefinition quest = null;
-            if (npc != null) {
-                for (QuestDefinition q : npc.getQuests()) {
-                    if (q.getId().equals(msg.questId)) { quest = q; break; }
-                }
+    public static void handle(RequestJournalAbandonPacket msg, ServerPlayer sp, PacketSender responseSender) {
+        MinecraftServer server = sp.getServer();
+        if (server == null) return;
+
+        QuestNPCEntity npc = QuestRegistry.lookupNpc(msg.npcUuid, server);
+        // Если NPC не загружен (chunks unloaded) — мы всё равно можем сделать abandon
+        // т.к. ключ известен. Используем lookup как best-effort для получения QuestDefinition
+        // (для chat-сообщения).
+        QuestKey key = new QuestKey(msg.npcUuid, msg.questId);
+        QuestDefinition quest = null;
+        if (npc != null) {
+            for (QuestDefinition q : npc.getQuests()) {
+                if (q.getId().equals(msg.questId)) { quest = q; break; }
             }
-            final QuestDefinition finalQuest = quest;
-            sp.getCapability(PlayerQuestProvider.CAP).ifPresent(prog -> {
-                if (!prog.isActive(key)) return;
-                prog.abandonQuest(key);
-                if (finalQuest != null) {
-                    QuestChatHelper.sendQuestAbandoned(sp, finalQuest);
-                }
-                QuestChatHelper.syncProgressToClient(sp);
-            });
-        });
-        ctx.setPacketHandled(true);
+        }
+        final QuestDefinition finalQuest = quest;
+        PlayerQuestProgress prog = PlayerQuestAttachment.get(sp);
+        if (!prog.isActive(key)) return;
+        prog.abandonQuest(key);
+        if (finalQuest != null) {
+            QuestChatHelper.sendQuestAbandoned(sp, finalQuest);
+        }
+        QuestChatHelper.syncProgressToClient(sp);
     }
 }

@@ -1,11 +1,13 @@
 package com.questnpc.network;
 
+import com.questnpc.QuestNPC;
 import com.questnpc.entity.QuestNPCEntity;
+import net.fabricmc.fabric.api.networking.v1.FabricPacket;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
+import net.fabricmc.fabric.api.networking.v1.PacketType;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.network.NetworkEvent;
-
-import java.util.function.Supplier;
 
 /**
  * C→S: игрок кликнул «Квесты» в хабе ({@link com.questnpc.client.gui.NPCInteractionScreen}).
@@ -14,7 +16,10 @@ import java.util.function.Supplier;
  *
  * <p>Stage 5 (v2.9.4), пакет ID 19.
  */
-public class OpenNPCQuestsPacket {
+public class OpenNPCQuestsPacket implements FabricPacket {
+
+    public static final PacketType<OpenNPCQuestsPacket> TYPE = PacketType.create(
+            new ResourceLocation(QuestNPC.MOD_ID, "open_npc_quests"), OpenNPCQuestsPacket::new);
 
     private final int entityId;
 
@@ -22,23 +27,23 @@ public class OpenNPCQuestsPacket {
         this.entityId = entityId;
     }
 
-    public static void encode(OpenNPCQuestsPacket msg, FriendlyByteBuf buf) {
-        buf.writeInt(msg.entityId);
+    public OpenNPCQuestsPacket(FriendlyByteBuf buf) {
+        this.entityId = buf.readInt();
     }
 
-    public static OpenNPCQuestsPacket decode(FriendlyByteBuf buf) {
-        return new OpenNPCQuestsPacket(buf.readInt());
+    @Override
+    public void write(FriendlyByteBuf buf) {
+        buf.writeInt(this.entityId);
     }
 
-    public static void handle(OpenNPCQuestsPacket msg, Supplier<NetworkEvent.Context> ctxSupplier) {
-        NetworkEvent.Context ctx = ctxSupplier.get();
-        ctx.enqueueWork(() -> {
-            ServerPlayer player = ctx.getSender();
-            if (player == null) return;
-            if (player.level().getEntity(msg.entityId) instanceof QuestNPCEntity npc) {
-                npc.startServerQuestInteraction(player);
-            }
-        });
-        ctx.setPacketHandled(true);
+    @Override
+    public PacketType<?> getType() {
+        return TYPE;
+    }
+
+    public static void handle(OpenNPCQuestsPacket msg, ServerPlayer player, PacketSender responseSender) {
+        if (player.level().getEntity(msg.entityId) instanceof QuestNPCEntity npc) {
+            npc.startServerQuestInteraction(player);
+        }
     }
 }

@@ -1,17 +1,20 @@
 package com.questnpc.network;
 
+import com.questnpc.QuestNPC;
 import com.questnpc.QuestNPCLogger;
 import com.questnpc.entity.QuestNPCEntity;
 import com.questnpc.entity.quest.QuestDefinition;
+import net.fabricmc.fabric.api.networking.v1.FabricPacket;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
+import net.fabricmc.fabric.api.networking.v1.PacketType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraftforge.network.NetworkEvent;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Supplier;
 
 /**
  * C2S-пакет (v2.9.1, ID 17): применяет полный список квестов NPC + глобальный toggle.
@@ -27,7 +30,10 @@ import java.util.function.Supplier;
  * <p>Optimistic apply — никаких ack-пакетов, клиент обновляет свой parent-snapshot
  * локально (через {@link com.questnpc.client.gui.NPCMenuScreen#setQuestsSnapshot}).
  */
-public class UpdateNPCQuestsPacket {
+public class UpdateNPCQuestsPacket implements FabricPacket {
+
+    public static final PacketType<UpdateNPCQuestsPacket> TYPE = PacketType.create(
+            new ResourceLocation(QuestNPC.MOD_ID, "update_npc_quests"), UpdateNPCQuestsPacket::new);
 
     private final int entityId;
     private final boolean questsEnabled;
@@ -39,17 +45,22 @@ public class UpdateNPCQuestsPacket {
         this.quests = quests != null ? quests : new ArrayList<>();
     }
 
-    public static void encode(UpdateNPCQuestsPacket packet, FriendlyByteBuf buf) {
-        buf.writeVarInt(packet.entityId);
-        buf.writeBoolean(packet.questsEnabled);
-        writeQuests(buf, packet.quests);
+    public UpdateNPCQuestsPacket(FriendlyByteBuf buf) {
+        this.entityId = buf.readVarInt();
+        this.questsEnabled = buf.readBoolean();
+        this.quests = readQuests(buf);
     }
 
-    public static UpdateNPCQuestsPacket decode(FriendlyByteBuf buf) {
-        int entityId = buf.readVarInt();
-        boolean enabled = buf.readBoolean();
-        List<QuestDefinition> quests = readQuests(buf);
-        return new UpdateNPCQuestsPacket(entityId, enabled, quests);
+    @Override
+    public void write(FriendlyByteBuf buf) {
+        buf.writeVarInt(this.entityId);
+        buf.writeBoolean(this.questsEnabled);
+        writeQuests(buf, this.quests);
+    }
+
+    @Override
+    public PacketType<?> getType() {
+        return TYPE;
     }
 
     /**
@@ -82,61 +93,55 @@ public class UpdateNPCQuestsPacket {
         return out;
     }
 
-    public static void handle(UpdateNPCQuestsPacket packet, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            ServerPlayer player = ctx.get().getSender();
-            if (player == null) return;
+    public static void handle(UpdateNPCQuestsPacket packet, ServerPlayer player, PacketSender responseSender) {
+        if (!NPCMenuSessionManager.getInstance().isSessionActive(player.getUUID(), packet.entityId)) {
+            QuestNPCLogger.warn("Игрок {} без активной сессии — UpdateNPCQuests отклонён для NPC {}",
+                    player.getName().getString(), packet.entityId);
+            return;
+        }
 
-            if (!NPCMenuSessionManager.getInstance().isSessionActive(player.getUUID(), packet.entityId)) {
-                QuestNPCLogger.warn("Игрок {} без активной сессии — UpdateNPCQuests отклонён для NPC {}",
-                        player.getName().getString(), packet.entityId);
-                return;
-            }
+        Entity entity = player.serverLevel().getEntity(packet.entityId);
+        if (!(entity instanceof QuestNPCEntity npc)) {
+            QuestNPCLogger.warn("Игрок {} попытался изменить квесты несуществующего NPC {}",
+                    player.getName().getString(), packet.entityId);
+            return;
+        }
 
-            Entity entity = player.serverLevel().getEntity(packet.entityId);
-            if (!(entity instanceof QuestNPCEntity npc)) {
-                QuestNPCLogger.warn("Игрок {} попытался изменить квесты несуществующего NPC {}",
-                        player.getName().getString(), packet.entityId);
-                return;
-            }
+        // Defense-in-depth: клампим лимиты на сервере (клиент уже проверил, но мало ли).
+        boolean clamped = false;
+        List<QuestDefinition> validated = new ArrayList<>(packet.quests.size());
+        int questLimit = Math.min(packet.quests.size(), QuestNPCEntity.MAX_QUESTS);
+        if (packet.quests.size() > questLimit) clamped = true;
+        for (int i = 0; i < questLimit; i++) {
+            QuestDefinition src = packet.quests.get(i);
+            if (src == null) continue;
 
-            // Defense-in-depth: клампим лимиты на сервере (клиент уже проверил, но мало ли).
-            boolean clamped = false;
-            List<QuestDefinition> validated = new ArrayList<>(packet.quests.size());
-            int questLimit = Math.min(packet.quests.size(), QuestNPCEntity.MAX_QUESTS);
-            if (packet.quests.size() > questLimit) clamped = true;
-            for (int i = 0; i < questLimit; i++) {
-                QuestDefinition src = packet.quests.get(i);
-                if (src == null) continue;
+            // Title/description уже клампятся внутри сеттеров — но пересохраним
+            // через round-trip чтобы гарантированно применить clamp в случае,
+            // если они были выставлены через рефлексию/в обход сеттеров.
+            src.setTitle(src.getTitle());
+            src.setDescription(src.getDescription());
 
-                // Title/description уже клампятся внутри сеттеров — но пересохраним
-                // через round-trip чтобы гарантированно применить clamp в случае,
-                // если они были выставлены через рефлексию/в обход сеттеров.
-                src.setTitle(src.getTitle());
-                src.setDescription(src.getDescription());
+            if (src.getObjectives().size() > QuestDefinition.MAX_OBJECTIVES) clamped = true;
+            if (src.getRewards().size() > QuestDefinition.MAX_REWARDS) clamped = true;
+            if (src.getPrerequisites().size() > QuestDefinition.MAX_PREREQUISITES) clamped = true;
+            // QuestDefinition addObjective/addReward/addPrerequisite уже возвращают false при лимите,
+            // и при загрузке через QuestDefinition.load() лимит проверяется в цикле. Так что само
+            // дополнительное обрезание здесь — на случай прихода вручную собранного списка.
 
-                if (src.getObjectives().size() > QuestDefinition.MAX_OBJECTIVES) clamped = true;
-                if (src.getRewards().size() > QuestDefinition.MAX_REWARDS) clamped = true;
-                if (src.getPrerequisites().size() > QuestDefinition.MAX_PREREQUISITES) clamped = true;
-                // QuestDefinition addObjective/addReward/addPrerequisite уже возвращают false при лимите,
-                // и при загрузке через QuestDefinition.load() лимит проверяется в цикле. Так что само
-                // дополнительное обрезание здесь — на случай прихода вручную собранного списка.
+            validated.add(src);
+        }
 
-                validated.add(src);
-            }
+        if (clamped) {
+            QuestNPCLogger.warn("Игрок {}: квесты NPC {} были обрезаны до лимитов (input={}, applied={})",
+                    player.getName().getString(), packet.entityId,
+                    packet.quests.size(), validated.size());
+        }
 
-            if (clamped) {
-                QuestNPCLogger.warn("Игрок {}: квесты NPC {} были обрезаны до лимитов (input={}, applied={})",
-                        player.getName().getString(), packet.entityId,
-                        packet.quests.size(), validated.size());
-            }
+        npc.setQuestsEnabled(packet.questsEnabled);
+        npc.setQuestsFromSnapshot(validated);
 
-            npc.setQuestsEnabled(packet.questsEnabled);
-            npc.setQuestsFromSnapshot(validated);
-
-            QuestNPCLogger.info("Игрок {} обновил квесты NPC {}: enabled={}, квестов={}",
-                    player.getName().getString(), npc.getId(), packet.questsEnabled, validated.size());
-        });
-        ctx.get().setPacketHandled(true);
+        QuestNPCLogger.info("Игрок {} обновил квесты NPC {}: enabled={}, квестов={}",
+                player.getName().getString(), npc.getId(), packet.questsEnabled, validated.size());
     }
 }

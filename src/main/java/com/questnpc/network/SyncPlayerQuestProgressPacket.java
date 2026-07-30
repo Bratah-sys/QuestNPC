@@ -1,16 +1,21 @@
 package com.questnpc.network;
 
-import com.questnpc.capability.PlayerQuestProvider;
-import net.minecraft.client.Minecraft;
+import com.questnpc.QuestNPC;
+import com.questnpc.capability.PlayerQuestAttachment;
+import com.questnpc.capability.PlayerQuestProgress;
+import com.questnpc.client.ClientJournalCache;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.networking.v1.FabricPacket;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
+import net.fabricmc.fabric.api.networking.v1.PacketType;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
-import net.minecraftforge.network.NetworkEvent;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Supplier;
 
 /**
  * S→C: сервер шлёт игроку полный snapshot его {@link com.questnpc.capability.PlayerQuestProgress}.
@@ -27,7 +32,11 @@ import java.util.function.Supplier;
  *
  * <p>Пакет ID 24.
  */
-public class SyncPlayerQuestProgressPacket {
+public class SyncPlayerQuestProgressPacket implements FabricPacket {
+
+    public static final PacketType<SyncPlayerQuestProgressPacket> TYPE = PacketType.create(
+            new ResourceLocation(QuestNPC.MOD_ID, "sync_player_quest_progress"),
+            SyncPlayerQuestProgressPacket::new);
 
     private final CompoundTag progressNbt;
     private final List<QuestJournalEntry> journalEntries;
@@ -43,35 +52,38 @@ public class SyncPlayerQuestProgressPacket {
         this.journalEntries = journalEntries != null ? journalEntries : new ArrayList<>();
     }
 
-    public static void encode(SyncPlayerQuestProgressPacket msg, FriendlyByteBuf buf) {
-        buf.writeNbt(msg.progressNbt);
-        buf.writeVarInt(msg.journalEntries.size());
-        for (QuestJournalEntry e : msg.journalEntries) QuestJournalEntry.encode(e, buf);
-    }
-
-    public static SyncPlayerQuestProgressPacket decode(FriendlyByteBuf buf) {
+    public SyncPlayerQuestProgressPacket(FriendlyByteBuf buf) {
         CompoundTag nbt = buf.readNbt();
         int n = buf.readVarInt();
         List<QuestJournalEntry> entries = new ArrayList<>(n);
         for (int i = 0; i < n; i++) entries.add(QuestJournalEntry.decode(buf));
-        return new SyncPlayerQuestProgressPacket(nbt != null ? nbt : new CompoundTag(), entries);
+        this.progressNbt = nbt != null ? nbt : new CompoundTag();
+        this.journalEntries = entries;
     }
 
-    public static void handle(SyncPlayerQuestProgressPacket msg, Supplier<NetworkEvent.Context> ctxSupplier) {
-        NetworkEvent.Context ctx = ctxSupplier.get();
-        ctx.enqueueWork(() ->
-                DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientHandler.apply(msg))
-        );
-        ctx.setPacketHandled(true);
+    @Override
+    public void write(FriendlyByteBuf buf) {
+        buf.writeNbt(this.progressNbt);
+        buf.writeVarInt(this.journalEntries.size());
+        for (QuestJournalEntry e : this.journalEntries) QuestJournalEntry.encode(e, buf);
     }
 
-    private static class ClientHandler {
-        static void apply(SyncPlayerQuestProgressPacket msg) {
-            if (Minecraft.getInstance().player == null) return;
-            Minecraft.getInstance().player.getCapability(PlayerQuestProvider.CAP)
-                    .ifPresent(prog -> prog.deserializeNBT(msg.progressNbt));
+    @Override
+    public PacketType<?> getType() {
+        return TYPE;
+    }
+
+    /** Приём на клиенте. Загрузчик вырезает этот класс на выделенном сервере. */
+    @Environment(EnvType.CLIENT)
+    public static final class ClientHandler {
+
+        private ClientHandler() {}
+
+        public static void handle(SyncPlayerQuestProgressPacket packet, LocalPlayer player, PacketSender responseSender) {
+            PlayerQuestProgress prog = PlayerQuestAttachment.get(player);
+            prog.deserializeNBT(packet.progressNbt);
             // Stage 8 (v2.9.8): кэшируем journal entries для PlayerQuestJournalScreen.
-            com.questnpc.client.ClientJournalCache.get().update(msg.journalEntries);
+            ClientJournalCache.get().update(packet.journalEntries);
         }
     }
 }

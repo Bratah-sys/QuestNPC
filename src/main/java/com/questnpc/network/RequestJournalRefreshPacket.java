@@ -1,11 +1,13 @@
 package com.questnpc.network;
 
+import com.questnpc.QuestNPC;
 import com.questnpc.events.QuestChatHelper;
+import net.fabricmc.fabric.api.networking.v1.FabricPacket;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
+import net.fabricmc.fabric.api.networking.v1.PacketType;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.network.NetworkEvent;
-
-import java.util.function.Supplier;
 
 /**
  * Stage 8 (v2.9.8): C→S manual refresh from
@@ -17,28 +19,30 @@ import java.util.function.Supplier;
  * админ удалил/добавил квест).
  *
  * <p>Кнопка disabled на 2 секунды после клика — защита от spam'а.
- *
- * <p>Пакет ID 25.
  */
-public class RequestJournalRefreshPacket {
+public class RequestJournalRefreshPacket implements FabricPacket {
+
+    public static final PacketType<RequestJournalRefreshPacket> TYPE = PacketType.create(
+            new ResourceLocation(QuestNPC.MOD_ID, "request_journal_refresh"),
+            RequestJournalRefreshPacket::new);
 
     public RequestJournalRefreshPacket() {}
 
-    public static void encode(RequestJournalRefreshPacket msg, FriendlyByteBuf buf) {
+    public RequestJournalRefreshPacket(FriendlyByteBuf buf) {
         // empty
     }
 
-    public static RequestJournalRefreshPacket decode(FriendlyByteBuf buf) {
-        return new RequestJournalRefreshPacket();
+    @Override
+    public void write(FriendlyByteBuf buf) {
+        // empty
     }
 
-    public static void handle(RequestJournalRefreshPacket msg, Supplier<NetworkEvent.Context> ctxSupplier) {
-        NetworkEvent.Context ctx = ctxSupplier.get();
-        ctx.enqueueWork(() -> {
-            ServerPlayer sp = ctx.getSender();
-            if (sp == null) return;
-            QuestChatHelper.syncProgressToClient(sp);
-        });
-        ctx.setPacketHandled(true);
+    @Override
+    public PacketType<?> getType() {
+        return TYPE;
+    }
+
+    public static void handle(RequestJournalRefreshPacket msg, ServerPlayer sp, PacketSender responseSender) {
+        QuestChatHelper.syncProgressToClient(sp);
     }
 }

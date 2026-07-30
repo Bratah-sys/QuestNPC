@@ -1,13 +1,19 @@
 package com.questnpc.network;
 
+import com.questnpc.QuestNPC;
+import com.questnpc.client.gui.PlayerQuestScreen;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.networking.v1.FabricPacket;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
+import net.fabricmc.fabric.api.networking.v1.PacketType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
-import net.minecraftforge.network.NetworkEvent;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Supplier;
 
 /**
  * S→C: открывает {@link com.questnpc.client.gui.PlayerQuestScreen} на клиенте
@@ -15,7 +21,10 @@ import java.util.function.Supplier;
  *
  * <p>Stage 5 (v2.9.4), пакет ID 20.
  */
-public class OpenPlayerQuestListPacket {
+public class OpenPlayerQuestListPacket implements FabricPacket {
+
+    public static final PacketType<OpenPlayerQuestListPacket> TYPE = PacketType.create(
+            new ResourceLocation(QuestNPC.MOD_ID, "open_player_quest_list"), OpenPlayerQuestListPacket::new);
 
     private final int npcEntityId;
     private final String npcDisplayName;
@@ -35,52 +44,54 @@ public class OpenPlayerQuestListPacket {
         this.turnInReady = turnInReady;
     }
 
+    public OpenPlayerQuestListPacket(FriendlyByteBuf buf) {
+        this.npcEntityId = buf.readInt();
+        this.npcDisplayName = buf.readUtf();
+        int oc = buf.readVarInt();
+        List<QuestSnapshots.QuestSnapshot> offerable = new ArrayList<>(oc);
+        for (int i = 0; i < oc; i++) offerable.add(QuestSnapshots.QuestSnapshot.decode(buf));
+        this.offerable = offerable;
+        int ac = buf.readVarInt();
+        List<QuestSnapshots.QuestProgressSnapshot> active = new ArrayList<>(ac);
+        for (int i = 0; i < ac; i++) active.add(QuestSnapshots.QuestProgressSnapshot.decode(buf));
+        this.active = active;
+        int tc = buf.readVarInt();
+        List<QuestSnapshots.QuestSnapshot> turnInReady = new ArrayList<>(tc);
+        for (int i = 0; i < tc; i++) turnInReady.add(QuestSnapshots.QuestSnapshot.decode(buf));
+        this.turnInReady = turnInReady;
+    }
+
     public int getNpcEntityId() { return npcEntityId; }
     public String getNpcDisplayName() { return npcDisplayName; }
     public List<QuestSnapshots.QuestSnapshot> getOfferable() { return offerable; }
     public List<QuestSnapshots.QuestProgressSnapshot> getActive() { return active; }
     public List<QuestSnapshots.QuestSnapshot> getTurnInReady() { return turnInReady; }
 
-    public static void encode(OpenPlayerQuestListPacket msg, FriendlyByteBuf buf) {
-        buf.writeInt(msg.npcEntityId);
-        buf.writeUtf(msg.npcDisplayName);
-        buf.writeVarInt(msg.offerable.size());
-        for (QuestSnapshots.QuestSnapshot q : msg.offerable) QuestSnapshots.QuestSnapshot.encode(q, buf);
-        buf.writeVarInt(msg.active.size());
-        for (QuestSnapshots.QuestProgressSnapshot q : msg.active) QuestSnapshots.QuestProgressSnapshot.encode(q, buf);
-        buf.writeVarInt(msg.turnInReady.size());
-        for (QuestSnapshots.QuestSnapshot q : msg.turnInReady) QuestSnapshots.QuestSnapshot.encode(q, buf);
+    @Override
+    public void write(FriendlyByteBuf buf) {
+        buf.writeInt(this.npcEntityId);
+        buf.writeUtf(this.npcDisplayName);
+        buf.writeVarInt(this.offerable.size());
+        for (QuestSnapshots.QuestSnapshot q : this.offerable) QuestSnapshots.QuestSnapshot.encode(q, buf);
+        buf.writeVarInt(this.active.size());
+        for (QuestSnapshots.QuestProgressSnapshot q : this.active) QuestSnapshots.QuestProgressSnapshot.encode(q, buf);
+        buf.writeVarInt(this.turnInReady.size());
+        for (QuestSnapshots.QuestSnapshot q : this.turnInReady) QuestSnapshots.QuestSnapshot.encode(q, buf);
     }
 
-    public static OpenPlayerQuestListPacket decode(FriendlyByteBuf buf) {
-        int npcEntityId = buf.readInt();
-        String npcDisplayName = buf.readUtf();
-        int oc = buf.readVarInt();
-        List<QuestSnapshots.QuestSnapshot> offerable = new ArrayList<>(oc);
-        for (int i = 0; i < oc; i++) offerable.add(QuestSnapshots.QuestSnapshot.decode(buf));
-        int ac = buf.readVarInt();
-        List<QuestSnapshots.QuestProgressSnapshot> active = new ArrayList<>(ac);
-        for (int i = 0; i < ac; i++) active.add(QuestSnapshots.QuestProgressSnapshot.decode(buf));
-        int tc = buf.readVarInt();
-        List<QuestSnapshots.QuestSnapshot> turnInReady = new ArrayList<>(tc);
-        for (int i = 0; i < tc; i++) turnInReady.add(QuestSnapshots.QuestSnapshot.decode(buf));
-        return new OpenPlayerQuestListPacket(npcEntityId, npcDisplayName, offerable, active, turnInReady);
+    @Override
+    public PacketType<?> getType() {
+        return TYPE;
     }
 
-    public static void handle(OpenPlayerQuestListPacket msg, Supplier<NetworkEvent.Context> ctxSupplier) {
-        NetworkEvent.Context ctx = ctxSupplier.get();
-        ctx.enqueueWork(() ->
-                DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientHandler.open(msg))
-        );
-        ctx.setPacketHandled(true);
-    }
+    /** Приём на клиенте. Загрузчик вырезает этот класс на выделенном сервере. */
+    @Environment(EnvType.CLIENT)
+    public static final class ClientHandler {
 
-    /** Отдельный inner-класс для client-side кода — изолируем от dedicated server'а. */
-    private static class ClientHandler {
-        static void open(OpenPlayerQuestListPacket msg) {
-            net.minecraft.client.Minecraft.getInstance().setScreen(
-                    new com.questnpc.client.gui.PlayerQuestScreen(msg)
-            );
+        private ClientHandler() {}
+
+        public static void handle(OpenPlayerQuestListPacket packet, LocalPlayer player, PacketSender responseSender) {
+            Minecraft.getInstance().setScreen(new PlayerQuestScreen(packet));
         }
     }
 }
