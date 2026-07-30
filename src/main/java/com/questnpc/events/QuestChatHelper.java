@@ -1,7 +1,7 @@
 package com.questnpc.events;
 
 import com.questnpc.capability.PlayerQuestProgress;
-import com.questnpc.capability.PlayerQuestProvider;
+import com.questnpc.capability.PlayerQuestAttachment;
 import com.questnpc.capability.QuestKey;
 import com.questnpc.capability.QuestRegistry;
 import com.questnpc.entity.QuestNPCEntity;
@@ -17,7 +17,6 @@ import com.questnpc.entity.quest.reward.CommandReward;
 import com.questnpc.entity.quest.reward.ItemReward;
 import com.questnpc.entity.quest.reward.UnlockTradeSetReward;
 import com.questnpc.entity.quest.reward.XPPointsReward;
-import com.questnpc.network.ModNetwork;
 import com.questnpc.network.QuestJournalEntry;
 import com.questnpc.network.QuestSnapshots;
 import com.questnpc.network.SyncPlayerQuestProgressPacket;
@@ -26,7 +25,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.network.PacketDistributor;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -89,12 +88,10 @@ public final class QuestChatHelper {
      * (на клиенте нет доступа к NPC во всех мирах, поэтому descriptions формируем server-side).
      */
     public static void syncProgressToClient(ServerPlayer sp) {
-        sp.getCapability(PlayerQuestProvider.CAP).ifPresent(prog -> {
-            CompoundTag nbt = prog.serializeNBT();
-            List<QuestJournalEntry> entries = buildJournalEntries(sp, prog);
-            ModNetwork.INSTANCE.send(PacketDistributor.PLAYER.with(() -> sp),
-                    new SyncPlayerQuestProgressPacket(nbt, entries));
-        });
+        PlayerQuestProgress prog = PlayerQuestAttachment.get(sp);
+        CompoundTag nbt = prog.serializeNBT();
+        List<QuestJournalEntry> entries = buildJournalEntries(sp, prog);
+        ServerPlayNetworking.send(sp, new SyncPlayerQuestProgressPacket(nbt, entries));
     }
 
     /**

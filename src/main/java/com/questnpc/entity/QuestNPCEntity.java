@@ -926,9 +926,7 @@ public class QuestNPCEntity extends PathfinderMob implements GeoEntity, Merchant
         // ОТКРЫТИЕ МЕНЮ ДЛЯ ИГРОКА
         // На КЛИЕНТЕ мы открываем наш новый экран-выбор (Хаб)
         if (this.level().isClientSide) {
-            net.minecraft.client.Minecraft.getInstance().setScreen(
-                    new com.questnpc.client.gui.NPCInteractionScreen(this)
-            );
+            com.questnpc.client.ClientHooks.openNpcInteractionScreen(this);
             return InteractionResult.SUCCESS;
         }
 
