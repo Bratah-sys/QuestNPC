@@ -4,13 +4,12 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.questnpc.QuestNPCLogger;
-import com.questnpc.network.ModNetwork;
 import com.questnpc.network.ToggleVisualizationPacket;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.network.PacketDistributor;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -57,10 +56,7 @@ public final class NpcVisCommand {
             QuestNPCLogger.info("NPC визуализация ВКЛ для {}", player.getName().getString());
         }
 
-        ModNetwork.INSTANCE.send(
-                PacketDistributor.PLAYER.with(() -> player),
-                new ToggleVisualizationPacket(enabled)
-        );
+        ServerPlayNetworking.send(player, new ToggleVisualizationPacket(enabled));
 
         String key = enabled
                 ? "commands.questnpc.npc_vis.enabled"

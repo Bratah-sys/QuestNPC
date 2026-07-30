@@ -10,9 +10,9 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
 
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Цель «убить N мобов типа Y» либо «убить N мобов из тега #tag».
@@ -63,7 +63,7 @@ public class KillObjective extends QuestObjective {
             return killed.getType().is(entityTypeTag);
         }
         if (entityType == null) return false;
-        ResourceLocation killedId = ForgeRegistries.ENTITY_TYPES.getKey(killed.getType());
+        ResourceLocation killedId = BuiltInRegistries.ENTITY_TYPE.getKey(killed.getType());
         return entityType.equals(killedId);
     }
 

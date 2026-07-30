@@ -8,9 +8,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
 
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Цель «принести/иметь N предметов».
@@ -50,7 +50,7 @@ public class BringObjective extends QuestObjective {
      */
     public boolean matches(Entity victim) {
         if (victim == null || dropSourceEntityType == null) return false;
-        ResourceLocation victimId = ForgeRegistries.ENTITY_TYPES.getKey(victim.getType());
+        ResourceLocation victimId = BuiltInRegistries.ENTITY_TYPE.getKey(victim.getType());
         return dropSourceEntityType.equals(victimId);
     }
 

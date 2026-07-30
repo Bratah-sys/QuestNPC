@@ -8,9 +8,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
 
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Цель «сломать N блоков типа Y» либо «сломать N блоков из тега #tag».
@@ -56,7 +56,7 @@ public class BreakBlockObjective extends QuestObjective {
             return state.is(blockTag);
         }
         if (blockId == null) return false;
-        ResourceLocation brokenId = ForgeRegistries.BLOCKS.getKey(state.getBlock());
+        ResourceLocation brokenId = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         return blockId.equals(brokenId);
     }
 

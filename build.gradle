@@ -21,8 +21,7 @@ java {
 // любого из них доступен через `git show main:src/main/java/<путь>`.
 // ---------------------------------------------------------------------------
 sourceSets.main.java {
-    exclude 'com/questnpc/block/**'
-    exclude 'com/questnpc/capability/**'
+    exclude 'com/questnpc/capability/QuestRegistry.java'
     exclude 'com/questnpc/client/ClientEvents.java'
     exclude 'com/questnpc/client/ClientJournalCache.java'
     exclude 'com/questnpc/client/ModKeyBindings.java'

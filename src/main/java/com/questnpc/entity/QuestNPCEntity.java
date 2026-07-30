@@ -4,7 +4,6 @@ import com.questnpc.QuestNPCLogger;
 import com.questnpc.entity.ai.BoundedStrollGoal;
 import com.questnpc.entity.ai.ScheduleFollowGoal;
 import com.questnpc.entity.schedule.ScheduleEntry;
-import com.questnpc.network.ModNetwork;
 import com.questnpc.network.PathSyncPacket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -33,7 +32,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.Merchant;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
@@ -41,7 +40,8 @@ import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.PacketDistributor;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.constant.DefaultAnimations;
 import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
@@ -51,7 +51,7 @@ import software.bernie.geckolib.core.animation.AnimationState;
 import software.bernie.geckolib.core.object.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -741,7 +741,7 @@ public class QuestNPCEntity extends PathfinderMob implements GeoEntity, Merchant
         } else {
             ResourceLocation rl = ResourceLocation.tryParse(modelType);
             if (rl != null) {
-                EntityType<?> targetType = ForgeRegistries.ENTITY_TYPES.getValue(rl);
+                EntityType<?> targetType = BuiltInRegistries.ENTITY_TYPE.get(rl);
                 if (targetType != null) {
                     this.currentDimensions = targetType.getDimensions();
                 } else {
@@ -891,10 +891,10 @@ public class QuestNPCEntity extends PathfinderMob implements GeoEntity, Merchant
             }
         }
 
-        ModNetwork.INSTANCE.send(
-                PacketDistributor.TRACKING_ENTITY.with(() -> this),
-                new PathSyncPacket(this.getId(), nodes)
-        );
+        PathSyncPacket packet = new PathSyncPacket(this.getId(), nodes);
+        for (ServerPlayer viewer : PlayerLookup.tracking(this)) {
+            ServerPlayNetworking.send(viewer, packet);
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -1015,34 +1015,33 @@ public class QuestNPCEntity extends PathfinderMob implements GeoEntity, Merchant
         net.minecraft.core.BlockPos npcPos = this.blockPosition();
         final com.questnpc.entity.QuestNPCEntity self = this;
 
-        sp.getCapability(com.questnpc.capability.PlayerQuestProvider.CAP).ifPresent(prog -> {
-            java.util.List<com.questnpc.network.QuestSnapshots.QuestSnapshot> offerable = new java.util.ArrayList<>();
-            java.util.List<com.questnpc.network.QuestSnapshots.QuestProgressSnapshot> active = new java.util.ArrayList<>();
-            java.util.List<com.questnpc.network.QuestSnapshots.QuestSnapshot> turnInReady = new java.util.ArrayList<>();
+        com.questnpc.capability.PlayerQuestProgress prog =
+                com.questnpc.capability.PlayerQuestAttachment.get(sp);
 
-            for (com.questnpc.entity.quest.QuestDefinition q : this.quests) {
-                com.questnpc.capability.QuestKey key = new com.questnpc.capability.QuestKey(self.getUUID(), q.getId());
+        java.util.List<com.questnpc.network.QuestSnapshots.QuestSnapshot> offerable = new java.util.ArrayList<>();
+        java.util.List<com.questnpc.network.QuestSnapshots.QuestProgressSnapshot> active = new java.util.ArrayList<>();
+        java.util.List<com.questnpc.network.QuestSnapshots.QuestSnapshot> turnInReady = new java.util.ArrayList<>();
 
-                if (prog.isCompleted(key)) continue; // once-per-player
+        for (com.questnpc.entity.quest.QuestDefinition q : this.quests) {
+            com.questnpc.capability.QuestKey key = new com.questnpc.capability.QuestKey(self.getUUID(), q.getId());
 
-                if (prog.isActive(key)) {
-                    if (q.isReadyToTurnIn(prog, key, sp)) {
-                        turnInReady.add(buildSnapshot(q));
-                    } else {
-                        active.add(buildProgressSnapshot(q, prog, key));
-                    }
-                } else if (q.canOfferTo(sp, npcPos, self)) {
-                    offerable.add(buildSnapshot(q));
+            if (prog.isCompleted(key)) continue; // once-per-player
+
+            if (prog.isActive(key)) {
+                if (q.isReadyToTurnIn(prog, key, sp)) {
+                    turnInReady.add(buildSnapshot(q));
+                } else {
+                    active.add(buildProgressSnapshot(q, prog, key));
                 }
+            } else if (q.canOfferTo(sp, npcPos, self)) {
+                offerable.add(buildSnapshot(q));
             }
+        }
 
-            com.questnpc.network.ModNetwork.INSTANCE.send(
-                    net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> sp),
-                    new com.questnpc.network.OpenPlayerQuestListPacket(
-                            self.getId(),
-                            self.getDisplayName().getString(),
-                            offerable, active, turnInReady));
-        });
+        ServerPlayNetworking.send(sp, new com.questnpc.network.OpenPlayerQuestListPacket(
+                self.getId(),
+                self.getDisplayName().getString(),
+                offerable, active, turnInReady));
     }
 
     private static com.questnpc.network.QuestSnapshots.QuestSnapshot buildSnapshot(com.questnpc.entity.quest.QuestDefinition q) {

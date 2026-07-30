@@ -3,7 +3,7 @@ package com.questnpc.entity.quest;
 import com.questnpc.entity.QuestNPCEntity;
 import net.minecraft.server.level.ServerPlayer;
 
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Контекст выдачи награды. Передаётся в {@link QuestReward#grant(RewardGrantContext)}.
