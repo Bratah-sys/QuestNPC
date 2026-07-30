@@ -1,8 +1,10 @@
 package com.questnpc.client.gui;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import com.questnpc.client.gui.widget.DarkButton;
 import com.questnpc.entity.QuestNPCEntity;
-import com.questnpc.network.ModNetwork;
 import com.questnpc.network.UpdateNPCSettingsPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -15,6 +17,7 @@ import net.minecraft.network.chat.Component;
  * Подменю "Атрибуты" — настройка скорости и задержки патруля.
  * Тёмная тема, кнопка "Назад" возвращает к главному меню.
  */
+@Environment(EnvType.CLIENT)
 public class NPCAttributesScreen extends Screen {
 
     private static final int PANEL_WIDTH  = 280;
@@ -227,7 +230,7 @@ public class NPCAttributesScreen extends Screen {
         int delayMax = Integer.parseInt(delayMaxField.getValue());
         double maxHealth = Double.parseDouble(healthMaxField.getValue());
 
-        ModNetwork.INSTANCE.sendToServer(
+        ClientPlayNetworking.send(
                 new UpdateNPCSettingsPacket(npc.getId(), speed, delayMin, delayMax, maxHealth, pendingHeal)
         );
         // v2.8.1: возврат в parent-меню вместо onClose() (который закрывал всю цепочку GUI).

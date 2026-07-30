@@ -1,5 +1,7 @@
 package com.questnpc.client.gui;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import com.questnpc.QuestNPCLogger;
 import com.questnpc.client.gui.widget.DarkButton;
 import com.questnpc.client.model.CustomModelManager;
@@ -24,6 +26,7 @@ import java.util.Map;
  * Экран выбора кастомных .geo.json моделей с 3D-превью.
  * Отображает сетку карточек моделей из config/questnpc/custom_models/.
  */
+@Environment(EnvType.CLIENT)
 public class CustomModelBrowserScreen extends Screen {
 
     // ═══ Цвета ═══
@@ -271,7 +274,7 @@ public class CustomModelBrowserScreen extends Screen {
         if (mc.level == null) return null;
 
         try {
-            QuestNPCEntity fakeNpc = ModEntityTypes.QUEST_NPC.get().create(mc.level);
+            QuestNPCEntity fakeNpc = ModEntityTypes.QUEST_NPC.create(mc.level);
             if (fakeNpc != null) {
                 fakeNpc.setModelEntityType(CustomModelManager.CUSTOM_PREFIX + modelName);
                 previewCache.put(modelName, fakeNpc);

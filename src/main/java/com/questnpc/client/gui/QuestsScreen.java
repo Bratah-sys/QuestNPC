@@ -1,5 +1,8 @@
 package com.questnpc.client.gui;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import com.questnpc.client.gui.picker.BiomePickerScreen;
 import com.questnpc.client.gui.picker.BlockCatalogScreen;
 import com.questnpc.client.gui.picker.BlockTagPickerScreen;
@@ -25,7 +28,6 @@ import com.questnpc.entity.quest.objective.BringObjective;
 import com.questnpc.entity.quest.objective.KillObjective;
 import com.questnpc.entity.quest.objective.ReachBiomeObjective;
 import com.questnpc.entity.quest.objective.ReachStructureObjective;
-import com.questnpc.network.ModNetwork;
 import com.questnpc.network.UpdateNPCQuestsPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -68,6 +70,7 @@ import java.util.List;
  * <p>Все изменения локальны до Apply ({@link UpdateNPCQuestsPacket}). Реальная проверка
  * прогресса (isComplete/matches) — Этап 5.
  */
+@Environment(EnvType.CLIENT)
 public class QuestsScreen extends Screen {
 
     // ─── Layout ──────────────────────────────────────────────────────────
@@ -1153,7 +1156,7 @@ public class QuestsScreen extends Screen {
     private void tryApply() {
         if (!validateAll()) { showValidationErrors = true; return; }
         showValidationErrors = false;
-        ModNetwork.INSTANCE.sendToServer(new UpdateNPCQuestsPacket(
+        ClientPlayNetworking.send(new UpdateNPCQuestsPacket(
                 npc.getId(), pendingQuestsEnabled, pendingQuests));
         if (parentScreen instanceof NPCMenuScreen npcm) {
             npcm.setQuestsSnapshot(pendingQuestsEnabled, pendingQuests);

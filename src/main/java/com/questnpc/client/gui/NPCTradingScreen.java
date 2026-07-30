@@ -1,8 +1,10 @@
 package com.questnpc.client.gui;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import com.questnpc.client.gui.widget.DarkButton;
 import com.questnpc.entity.QuestNPCEntity;
-import com.questnpc.network.ModNetwork;
 import com.questnpc.network.UpdateTradeOffersPacket;
 import com.questnpc.network.UpdateTradingEnabledPacket;
 import net.minecraft.client.Minecraft;
@@ -31,6 +33,7 @@ import java.util.List;
  * предметов с вкладками по модам и поиском. Количество задаётся в микро-поле
  * справа от иконки (1–64).
  */
+@Environment(EnvType.CLIENT)
 public class NPCTradingScreen extends Screen {
 
     // ─── Layout constants ────────────────────────────────────────────────
@@ -237,9 +240,9 @@ public class NPCTradingScreen extends Screen {
         for (OfferData data : offersList) {
             if (!data.input1Valid() || !data.outputValid()) continue;
             CompoundTag tag = new CompoundTag();
-            tag.put("input1", data.input1.serializeNBT());
-            tag.put("input2", data.input2.serializeNBT());
-            tag.put("output", data.output.serializeNBT());
+            tag.put("input1", data.input1.save(new CompoundTag()));
+            tag.put("input2", data.input2.save(new CompoundTag()));
+            tag.put("output", data.output.save(new CompoundTag()));
             tag.putInt("maxUses", data.getMaxUses());
             tag.putBoolean("refilable", data.refilable);
             tag.putInt("uses", data.uses);
@@ -557,9 +560,9 @@ public class NPCTradingScreen extends Screen {
             if (i < setLockedFlags.size() && setLockedFlags.get(i)) lockedNames.add(name);
         }
 
-        ModNetwork.INSTANCE.sendToServer(
+        ClientPlayNetworking.send(
                 new UpdateTradingEnabledPacket(npc.getId(), tradingEnabled));
-        ModNetwork.INSTANCE.sendToServer(
+        ClientPlayNetworking.send(
                 new UpdateTradeOffersPacket(npc.getId(), payload, lockedNames));
 
         // Обновляем кэш родительского экрана — иначе повторный вход в Trading

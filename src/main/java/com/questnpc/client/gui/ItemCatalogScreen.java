@@ -1,5 +1,9 @@
 package com.questnpc.client.gui;
 
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import com.questnpc.QuestNPCLogger;
 import com.questnpc.client.gui.widget.DarkButton;
 import net.minecraft.client.Minecraft;
@@ -11,8 +15,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraftforge.fml.ModList;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
@@ -32,11 +34,12 @@ import java.util.stream.Collectors;
  *
  * <p>Архитектурный клон {@link ModelCatalogScreen}, но:
  * <ul>
- *   <li>Источник данных — {@link ForgeRegistries#ITEMS}</li>
+ *   <li>Источник данных — {@link net.minecraft.core.registries.BuiltInRegistries#ITEM}</li>
  *   <li>Ячейки компактные (20×20), рендер через {@code GuiGraphics.renderItem}</li>
  *   <li>Индекс строится один раз, кэшируется на первый {@code init()}</li>
  * </ul>
  */
+@Environment(EnvType.CLIENT)
 public class ItemCatalogScreen extends Screen {
 
     // ═══ Цвета (повторяют тему ModelCatalogScreen) ═══
@@ -184,7 +187,7 @@ public class ItemCatalogScreen extends Screen {
 
         // Установить вкладку так, чтобы initialSelection оказался в ней (если возможно)
         if (initialSelection != null) {
-            ResourceLocation rl = ForgeRegistries.ITEMS.getKey(initialSelection);
+            ResourceLocation rl = BuiltInRegistries.ITEM.getKey(initialSelection);
             if (rl != null) {
                 int idx = modNamespaces.indexOf(rl.getNamespace());
                 if (idx >= 0) activeModIndex = idx;
@@ -230,7 +233,7 @@ public class ItemCatalogScreen extends Screen {
     private static void buildItemIndex() {
         Map<String, List<ItemEntry>> grouped = new TreeMap<>();
 
-        for (var entry : ForgeRegistries.ITEMS.getEntries()) {
+        for (var entry : BuiltInRegistries.ITEM.entrySet()) {
             Item item = entry.getValue();
             if (item == null || item == Items.AIR) continue;
             ResourceLocation rl = entry.getKey().location();
@@ -265,8 +268,8 @@ public class ItemCatalogScreen extends Screen {
         for (String ns : grouped.keySet()) {
             if (ns.equals("minecraft")) continue;
             CACHED_NAMESPACES.add(ns);
-            String displayName = ModList.get().getModContainerById(ns)
-                    .map(c -> c.getModInfo().getDisplayName())
+            String displayName = FabricLoader.getInstance().getModContainer(ns)
+                    .map(c -> c.getMetadata().getName())
                     .orElse(ns);
             CACHED_DISPLAY_NAMES.put(ns, displayName);
             CACHED_ENTRIES.put(ns, grouped.get(ns));
@@ -487,7 +490,7 @@ public class ItemCatalogScreen extends Screen {
             } catch (Exception ignored) {}
 
             String name = stack.getHoverName().getString();
-            ResourceLocation rl = ForgeRegistries.ITEMS.getKey(selectedItem);
+            ResourceLocation rl = BuiltInRegistries.ITEM.getKey(selectedItem);
             String idStr = rl != null ? rl.toString() : "?";
             String prefix = Component.translatable("gui.questnpc.item_catalog.selected", name).getString();
             g.drawString(this.font, prefix, iconX + 22, lineY,

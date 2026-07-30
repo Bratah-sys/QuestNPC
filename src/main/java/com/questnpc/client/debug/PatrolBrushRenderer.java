@@ -13,8 +13,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import org.joml.Matrix4f;
 
 import java.util.HashSet;
@@ -28,6 +29,7 @@ import java.util.Set;
  *
  * <p>Не зависит от {@link NPCDebugRenderer#enabled} — это всегда-on режим редактирования.
  */
+@Environment(EnvType.CLIENT)
 public class PatrolBrushRenderer {
 
     // Оранжевый — яркая обратная связь для текущего редактирования
@@ -41,9 +43,7 @@ public class PatrolBrushRenderer {
     private static final float LINE_B = 0.1F;
     private static final float LINE_A = 0.95F;
 
-    @SubscribeEvent
-    public void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
+    public void onRenderLevel(WorldRenderContext event) {
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
@@ -55,8 +55,8 @@ public class PatrolBrushRenderer {
         long[] packed = tag.getLongArray("PaintedBlocks");
         if (packed.length == 0) return;
 
-        PoseStack poseStack = event.getPoseStack();
-        Vec3 cameraPos = event.getCamera().getPosition();
+        PoseStack poseStack = event.matrixStack();
+        Vec3 cameraPos = event.camera().getPosition();
 
         poseStack.pushPose();
         poseStack.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);

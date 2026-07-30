@@ -1,5 +1,7 @@
 package com.questnpc.client.gui.widget;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -9,6 +11,7 @@ import net.minecraft.network.chat.Component;
  * Кнопка в тёмном стиле для меню NPC.
  * Поддерживает настройку цветов фона, hover и текста.
  */
+@Environment(EnvType.CLIENT)
 public class DarkButton extends Button {
 
     // Цвета по умолчанию для кнопок сетки

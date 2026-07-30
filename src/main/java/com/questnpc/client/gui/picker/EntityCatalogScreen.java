@@ -1,5 +1,8 @@
 package com.questnpc.client.gui.picker;
 
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -10,7 +13,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SpawnEggItem;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
@@ -21,11 +23,12 @@ import java.util.function.Consumer;
  * Picker для выбора {@link EntityType} (Stage 3 v2.9.2). Используется из
  * {@link com.questnpc.client.gui.QuestsScreen} для KillObjective в режиме «конкретный».
  *
- * <p>Источник: {@link ForgeRegistries#ENTITY_TYPES}. Дефолтный фильтр — живые сущности
+ * <p>Источник: {@link net.minecraft.core.registries.BuiltInRegistries#ENTITY_TYPE}. Дефолтный фильтр — живые сущности
  * ({@link MobCategory} != MISC, плюс whitelist специальных мобов вроде Iron Golem).
  *
  * <p>Иконка: spawn-egg моба ({@link SpawnEggItem#byId}) если есть, иначе {@link Items#SPAWNER}.
  */
+@Environment(EnvType.CLIENT)
 public class EntityCatalogScreen extends BaseGridPickerScreen<EntityType<?>> {
 
     public EntityCatalogScreen(Screen parent,
@@ -42,7 +45,7 @@ public class EntityCatalogScreen extends BaseGridPickerScreen<EntityType<?>> {
     @Override
     protected List<Entry<EntityType<?>>> buildEntries() {
         List<Entry<EntityType<?>>> out = new ArrayList<>();
-        for (var e : ForgeRegistries.ENTITY_TYPES.getEntries()) {
+        for (var e : BuiltInRegistries.ENTITY_TYPE.entrySet()) {
             EntityType<?> type = e.getValue();
             if (type == EntityType.PLAYER) continue;
             if (!isLivingMob(type)) continue;

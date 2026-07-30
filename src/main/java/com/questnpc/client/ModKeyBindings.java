@@ -5,22 +5,25 @@ import com.questnpc.QuestNPCLogger;
 import com.questnpc.client.debug.NPCDebugRenderer;
 import com.questnpc.client.gui.QuestBookOverlay;
 import com.questnpc.item.ModItems;
+import dev.emi.trinkets.api.TrinketsApi;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.glfw.GLFW;
-import top.theillusivec4.curios.api.CuriosApi;
 
 /**
  * Клиентские кейбинды мода QuestNPC.
- * Регистрация через RegisterKeyMappingsEvent (mod bus), обработка через ClientTickEvent (Forge bus).
+ *
+ * <p>Регистрировать {@link KeyMapping} можно <b>только</b> из {@code onInitializeClient()}:
+ * {@code KeyBindingHelper} бросает {@code IllegalStateException}, если {@code Minecraft.options}
+ * уже создан. Ленивая регистрация «при первом использовании» не заработает.</p>
  */
-@Mod.EventBusSubscriber(modid = "questnpc", bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+@Environment(EnvType.CLIENT)
 public class ModKeyBindings {
 
     public static final KeyMapping RECALCULATE_ZONE = new KeyMapping(
@@ -45,43 +48,40 @@ public class ModKeyBindings {
             "key.categories.questnpc"
     );
 
-    /**
-     * Регистрация кейбиндов. Вызывается из mod bus.
-     */
-    public static void register(RegisterKeyMappingsEvent event) {
-        event.register(RECALCULATE_ZONE);
-        event.register(OPEN_QUEST_BOOK);
-        event.register(OPEN_JOURNAL);
+    /** Регистрация кейбиндов и клиентских обработчиков. Вызывается из {@code onInitializeClient()}. */
+    public static void register() {
+        KeyBindingHelper.registerKeyBinding(RECALCULATE_ZONE);
+        KeyBindingHelper.registerKeyBinding(OPEN_QUEST_BOOK);
+        KeyBindingHelper.registerKeyBinding(OPEN_JOURNAL);
+
+        ClientTickEvents.END_CLIENT_TICK.register(ModKeyBindings::onClientTick);
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
+                ClientJournalCache.get().clear());
+
         QuestNPCLogger.info("Кейбинды QuestNPC зарегистрированы");
     }
 
-    /**
-     * Обработка нажатий. Регистрируется на Forge EVENT_BUS.
-     */
-    private static int curiosPollCounter = 0;
+    private static int trinketsPollCounter = 0;
 
-    @SubscribeEvent
-    public static void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
-
-        Minecraft mc = Minecraft.getInstance();
+    private static void onClientTick(Minecraft mc) {
         if (mc.player == null || mc.level == null) {
             QuestBookOverlay.hasBookEquippedCached = false;
             return;
         }
 
-        // MED-001: опрашиваем Curios раз в секунду, не на каждом кадре рендера.
-        if (++curiosPollCounter >= 20) {
-            curiosPollCounter = 0;
-            QuestBookOverlay.hasBookEquippedCached = CuriosApi.getCuriosInventory(mc.player).map(inv ->
-                    inv.findFirstCurio(stack -> stack.is(ModItems.QUEST_BOOK.get())).isPresent()
-            ).orElse(false);
+        // MED-001: опрашиваем Trinkets раз в секунду, не на каждом кадре рендера —
+        // isEquipped перебирает все слоты сущности.
+        if (++trinketsPollCounter >= 20) {
+            trinketsPollCounter = 0;
+            QuestBookOverlay.hasBookEquippedCached = TrinketsApi.getTrinketComponent(mc.player)
+                    .map(component -> component.isEquipped(ModItems.QUEST_BOOK))
+                    .orElse(false);
         }
 
         while (RECALCULATE_ZONE.consumeClick()) {
             NPCDebugRenderer.clearCache();
             QuestNPCLogger.info("Игрок нажал [{}] — пересчёт зон патрулирования",
-                    RECALCULATE_ZONE.getKey().getDisplayName().getString());
+                    RECALCULATE_ZONE.getTranslatedKeyMessage().getString());
 
             // Подтверждение в чат игроку
             mc.player.displayClientMessage(
@@ -108,19 +108,11 @@ public class ModKeyBindings {
             if (mc.screen == null) {
                 // Если кэш пустой — запросим refresh, экран сам покажет «Загрузка...».
                 if (!com.questnpc.client.ClientJournalCache.get().isInitialised()) {
-                    com.questnpc.network.ModNetwork.INSTANCE.sendToServer(
+                    net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
                             new com.questnpc.network.RequestJournalRefreshPacket());
                 }
                 mc.setScreen(new com.questnpc.client.gui.PlayerQuestJournalScreen());
             }
         }
-    }
-
-    /**
-     * Stage 8 (v2.9.8): очистка клиентского кэша journal'а при выходе из мира.
-     */
-    @SubscribeEvent
-    public static void onClientLoggedOut(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
-        com.questnpc.client.ClientJournalCache.get().clear();
     }
 }

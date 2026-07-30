@@ -1,5 +1,9 @@
 package com.questnpc.client.gui;
 
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import com.questnpc.QuestNPCLogger;
 import com.questnpc.client.gui.widget.DarkButton;
 import com.questnpc.entity.ModEntityTypes;
@@ -8,7 +12,6 @@ import com.questnpc.entity.quest.QuestDefinition;
 import com.questnpc.network.ChangeModelPacket;
 import com.questnpc.network.CloseMenuPacket;
 import com.questnpc.network.DeleteNPCPacket;
-import com.questnpc.network.ModNetwork;
 import com.questnpc.network.RenameNPCPacket;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.client.Minecraft;
@@ -23,7 +26,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
@@ -33,6 +35,7 @@ import java.util.List;
  * Двухпанельное меню NPC в тёмном стиле.
  * Левая панель: превью модели + инфо. Правая панель: сетка кнопок-разделов.
  */
+@Environment(EnvType.CLIENT)
 public class NPCMenuScreen extends Screen {
 
     // ═══ Цветовая палитра ═══
@@ -304,7 +307,7 @@ public class NPCMenuScreen extends Screen {
         if (name.isEmpty() || name.length() > 32) return;
         String current = npc.hasCustomName() ? npc.getCustomName().getString() : npc.getName().getString();
         if (name.equals(current)) return;
-        ModNetwork.INSTANCE.sendToServer(new RenameNPCPacket(npc.getId(), name));
+        ClientPlayNetworking.send(new RenameNPCPacket(npc.getId(), name));
     }
 
     @Override
@@ -321,12 +324,12 @@ public class NPCMenuScreen extends Screen {
     private void applyModel() {
         if (pendingCustomModelType != null) {
             // Кастомная модель из .geo.json
-            ModNetwork.INSTANCE.sendToServer(new ChangeModelPacket(npc.getId(), pendingCustomModelType));
+            ClientPlayNetworking.send(new ChangeModelPacket(npc.getId(), pendingCustomModelType));
             QuestNPCLogger.info("NPC {} — применена кастомная модель '{}' из файла",
                     npc.getId(), pendingCustomModelType);
         } else if (pendingModelType != null) {
             // Ванильный моб из каталога
-            ModNetwork.INSTANCE.sendToServer(new ChangeModelPacket(npc.getId(), pendingModelType.toString()));
+            ClientPlayNetworking.send(new ChangeModelPacket(npc.getId(), pendingModelType.toString()));
             QuestNPCLogger.info("Отправлен запрос смены модели NPC {} на '{}'", npc.getId(), pendingModelType);
         }
     }
@@ -337,7 +340,7 @@ public class NPCMenuScreen extends Screen {
             deleteConfirm = true;
             deleteBtn.setMessage(Component.translatable("gui.questnpc.menu.btn.delete_confirm"));
         } else {
-            ModNetwork.INSTANCE.sendToServer(new DeleteNPCPacket(npc.getId()));
+            ClientPlayNetworking.send(new DeleteNPCPacket(npc.getId()));
             this.onClose();
         }
     }
@@ -520,7 +523,7 @@ public class NPCMenuScreen extends Screen {
         if (mc.level == null) return null;
 
         try {
-            QuestNPCEntity fakeNpc = ModEntityTypes.QUEST_NPC.get().create(mc.level);
+            QuestNPCEntity fakeNpc = ModEntityTypes.QUEST_NPC.create(mc.level);
             if (fakeNpc != null) {
                 fakeNpc.setModelEntityType(customModelType);
                 previewEntity = fakeNpc;
@@ -537,14 +540,14 @@ public class NPCMenuScreen extends Screen {
     private LivingEntity getOrCreatePreviewEntity(ResourceLocation rl) {
         // Проверяем кэш
         if (previewEntity != null) {
-            ResourceLocation cachedType = ForgeRegistries.ENTITY_TYPES.getKey(previewEntity.getType());
+            ResourceLocation cachedType = BuiltInRegistries.ENTITY_TYPE.getKey(previewEntity.getType());
             if (rl.equals(cachedType)) return previewEntity;
         }
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return null;
 
-        EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(rl);
+        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(rl);
         if (type == null) return null;
 
         try {
@@ -676,7 +679,7 @@ public class NPCMenuScreen extends Screen {
     private void sendClosePacket() {
         if (!closeSent && !navigatingToSubScreen) {
             closeSent = true;
-            ModNetwork.INSTANCE.sendToServer(new CloseMenuPacket(npc.getId()));
+            ClientPlayNetworking.send(new CloseMenuPacket(npc.getId()));
         }
     }
 }

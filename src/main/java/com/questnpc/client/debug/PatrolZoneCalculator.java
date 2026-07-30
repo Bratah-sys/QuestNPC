@@ -1,5 +1,7 @@
 package com.questnpc.client.debug;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import com.questnpc.QuestNPCLogger;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
@@ -11,6 +13,7 @@ import java.util.*;
  * Вычисляет проходимую зону патруля NPC методом 3D flood fill (BFS).
  * Учитывает рельеф, стены, обрывы, пещеры — рисуется только то, куда NPC реально может дойти.
  */
+@Environment(EnvType.CLIENT)
 public final class PatrolZoneCalculator {
 
     /** Максимальный подъём за один шаг (блоки). Стандартный maxUpStep для мобов. */

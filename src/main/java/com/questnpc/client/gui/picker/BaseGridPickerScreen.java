@@ -1,5 +1,8 @@
 package com.questnpc.client.gui.picker;
 
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import com.questnpc.client.gui.NPCMenuScreen;
 import com.questnpc.client.gui.widget.DarkButton;
 import net.minecraft.client.Minecraft;
@@ -8,7 +11,6 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.fml.ModList;
 
 import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
@@ -37,6 +39,7 @@ import java.util.stream.Collectors;
  *            или {@code Block}). Колбэк {@link #onConfirm} получает {@link ResourceLocation}
  *            выбранного элемента — конвертация T → ResourceLocation в {@link Entry}.
  */
+@Environment(EnvType.CLIENT)
 public abstract class BaseGridPickerScreen<T> extends Screen {
 
     // ═══ Цвета (повторяют ItemCatalogScreen/ModelCatalogScreen) ═══
@@ -206,8 +209,8 @@ public abstract class BaseGridPickerScreen<T> extends Screen {
         for (String ns : grouped.keySet()) {
             if (ns.equals("minecraft")) continue;
             modNamespaces.add(ns);
-            String displayName = ModList.get().getModContainerById(ns)
-                    .map(c -> c.getModInfo().getDisplayName()).orElse(ns);
+            String displayName = FabricLoader.getInstance().getModContainer(ns)
+                    .map(c -> c.getMetadata().getName()).orElse(ns);
             modDisplayNames.put(ns, displayName);
             allEntries.put(ns, grouped.get(ns));
         }

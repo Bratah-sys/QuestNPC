@@ -1,5 +1,9 @@
 package com.questnpc.client.gui;
 
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import com.questnpc.QuestNPCLogger;
 import com.questnpc.client.gui.widget.DarkButton;
 import net.minecraft.client.Minecraft;
@@ -12,8 +16,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraftforge.fml.ModList;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import org.jetbrains.annotations.Nullable;
 import java.util.*;
@@ -23,6 +25,7 @@ import java.util.stream.Collectors;
  * Полноэкранный каталог моделей мобов с 3D-превью.
  * Вкладки модов, поиск, сетка карточек 3xN с вертикальным скроллом.
  */
+@Environment(EnvType.CLIENT)
 public class ModelCatalogScreen extends Screen {
 
     // ═══ Цвета (тёмная тема) ═══
@@ -168,7 +171,7 @@ public class ModelCatalogScreen extends Screen {
     private void buildEntityIndex() {
         Map<String, List<EntityEntry>> grouped = new TreeMap<>();
 
-        for (var entry : ForgeRegistries.ENTITY_TYPES.getEntries()) {
+        for (var entry : BuiltInRegistries.ENTITY_TYPE.entrySet()) {
             EntityType<?> type = entry.getValue();
             ResourceLocation rl = entry.getKey().location();
 
@@ -204,8 +207,8 @@ public class ModelCatalogScreen extends Screen {
         for (String ns : grouped.keySet()) {
             if (ns.equals("minecraft")) continue;
             modNamespaces.add(ns);
-            String displayName = ModList.get().getModContainerById(ns)
-                    .map(c -> c.getModInfo().getDisplayName())
+            String displayName = FabricLoader.getInstance().getModContainer(ns)
+                    .map(c -> c.getMetadata().getName())
                     .orElse(ns);
             modDisplayNames.put(ns, displayName);
             allEntries.put(ns, grouped.get(ns));

@@ -1,9 +1,11 @@
 package com.questnpc.client.gui;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import com.questnpc.client.gui.widget.DarkButton;
 import com.questnpc.entity.QuestNPCEntity;
 import com.questnpc.entity.schedule.ScheduleEntry;
-import com.questnpc.network.ModNetwork;
 import com.questnpc.network.RequestPatrolBrushPacket;
 import com.questnpc.network.UpdateSchedulePacket;
 import net.minecraft.client.Minecraft;
@@ -28,6 +30,7 @@ import java.util.List;
  * <p>WIP: движение «патруль», взаимодействия «диалог»/«квест», триггер GeckoLib-анимаций
  * пока заглушки — помечены подсказками в UI.
  */
+@Environment(EnvType.CLIENT)
 public class ScheduleScreen extends Screen {
 
     // ─── Layout ──────────────────────────────────────────────────────────
@@ -385,7 +388,7 @@ public class ScheduleScreen extends Screen {
         // Сначала применяем текущее состояние расписания, чтобы сервер имел актуальный snapshot
         List<CompoundTag> payload = new ArrayList<>();
         for (ScheduleEntry en : entries) payload.add(en.save());
-        ModNetwork.INSTANCE.sendToServer(new UpdateSchedulePacket(npc.getId(), scheduleEnabled, payload));
+        ClientPlayNetworking.send(new UpdateSchedulePacket(npc.getId(), scheduleEnabled, payload));
         if (parentScreen instanceof NPCMenuScreen parentMenu) {
             parentMenu.updateScheduleState(scheduleEnabled, payload);
         }
@@ -409,7 +412,7 @@ public class ScheduleScreen extends Screen {
     }
 
     private void sendBrushRequest(int slot, boolean startFresh) {
-        ModNetwork.INSTANCE.sendToServer(new RequestPatrolBrushPacket(npc.getId(), slot, startFresh));
+        ClientPlayNetworking.send(new RequestPatrolBrushPacket(npc.getId(), slot, startFresh));
         // Закрываем все GUI — выходим в мир
         Minecraft.getInstance().setScreen(null);
     }
@@ -627,7 +630,7 @@ public class ScheduleScreen extends Screen {
     private void applySettings() {
         List<CompoundTag> payload = new ArrayList<>();
         for (ScheduleEntry e : entries) payload.add(e.save());
-        ModNetwork.INSTANCE.sendToServer(new UpdateSchedulePacket(npc.getId(), scheduleEnabled, payload));
+        ClientPlayNetworking.send(new UpdateSchedulePacket(npc.getId(), scheduleEnabled, payload));
 
         // Обновляем кэш родительского экрана — иначе повторный вход в Schedule
         // покажет устаревший снапшот из OpenNPCMenuPacket (баг v2.5.0).

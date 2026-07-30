@@ -1,8 +1,10 @@
 package com.questnpc.client.gui;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import com.questnpc.client.gui.widget.DarkButton;
 import com.questnpc.entity.QuestNPCEntity;
-import com.questnpc.network.ModNetwork;
 import com.questnpc.network.UpdateEquipmentPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -20,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
  * с фильтром по нужному типу брони. Реальное хранилище — в кастомном NBT-ключе Equipment
  * сущности (см. {@link QuestNPCEntity#setQuestNPCEquipment}). Vanilla armor рендер не задействован.
  */
+@Environment(EnvType.CLIENT)
 public class EquipmentScreen extends Screen {
 
     private static final int PANEL_WIDTH  = 320;
@@ -130,7 +133,7 @@ public class EquipmentScreen extends Screen {
     }
 
     private void applyEquipment() {
-        ModNetwork.INSTANCE.sendToServer(new UpdateEquipmentPacket(npc.getId(), pending));
+        ClientPlayNetworking.send(new UpdateEquipmentPacket(npc.getId(), pending));
         // v2.8.1: обновляем снапшот в parent-меню локально, чтобы при повторном открытии
         // Equipment видеть свежие слоты, не дожидаясь нового OpenNPCMenuPacket с сервера.
         if (parentScreen instanceof NPCMenuScreen npcm) {

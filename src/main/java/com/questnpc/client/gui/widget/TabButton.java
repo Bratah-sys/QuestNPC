@@ -1,5 +1,7 @@
 package com.questnpc.client.gui.widget;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
@@ -8,6 +10,7 @@ import net.minecraft.network.chat.Component;
  * Кастомная кнопка-вкладка для меню NPC.
  * Рисует тёмный фон с подчёркиванием для активной вкладки и hover-эффектом.
  */
+@Environment(EnvType.CLIENT)
 public class TabButton extends Button {
 
     private static final int COLOR_BG_NORMAL    = 0xFF1A1A2E;

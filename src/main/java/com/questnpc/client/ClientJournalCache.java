@@ -1,5 +1,7 @@
 package com.questnpc.client;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import com.questnpc.capability.QuestKey;
 import com.questnpc.network.QuestJournalEntry;
 
@@ -21,6 +23,7 @@ import java.util.Map;
  *
  * <p>Очищается при logout (см. {@link ClientForgeEvents#onClientLoggedOut}).
  */
+@Environment(EnvType.CLIENT)
 public final class ClientJournalCache {
 
     private static final ClientJournalCache INSTANCE = new ClientJournalCache();

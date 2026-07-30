@@ -1,8 +1,10 @@
 package com.questnpc.client.gui;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import com.questnpc.client.gui.widget.DarkButton;
 import com.questnpc.entity.QuestNPCEntity;
-import com.questnpc.network.ModNetwork;
 import com.questnpc.network.RequestPatrolChangePacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -14,6 +16,7 @@ import net.minecraft.network.chat.Component;
  * Подменю "Позиция" — отображение координат точки патруля и кнопка смены.
  * Тёмная тема, кнопка "Назад" возвращает к главному меню.
  */
+@Environment(EnvType.CLIENT)
 public class NPCPositionScreen extends Screen {
 
     private static final int PANEL_WIDTH  = 280;
@@ -56,7 +59,7 @@ public class NPCPositionScreen extends Screen {
             contentX, changeBtnY, contentW, 20,
             Component.translatable("gui.questnpc.npc_menu.change_patrol"),
             button -> {
-                ModNetwork.INSTANCE.sendToServer(new RequestPatrolChangePacket(npc.getId()));
+                ClientPlayNetworking.send(new RequestPatrolChangePacket(npc.getId()));
                 this.onClose();
             },
             NPCMenuScreen.BTN_GREEN_BG, NPCMenuScreen.BTN_GREEN_HOVER, 0xFFFFFFFF

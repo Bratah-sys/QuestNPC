@@ -1,7 +1,9 @@
 package com.questnpc.client.gui;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import com.questnpc.client.ClientJournalCache;
-import com.questnpc.network.ModNetwork;
 import com.questnpc.network.QuestJournalEntry;
 import com.questnpc.network.QuestSnapshots.ObjectiveProgressSnapshot;
 import com.questnpc.network.RequestJournalAbandonPacket;
@@ -32,6 +34,7 @@ import java.util.List;
  *
  * <p>{@code isPauseScreen() = true} — игра паузится в single-player при открытии journal'а.
  */
+@Environment(EnvType.CLIENT)
 public class PlayerQuestJournalScreen extends Screen {
 
     // ═══ Палитра (как PlayerQuestScreen) ═══
@@ -106,7 +109,7 @@ public class PlayerQuestJournalScreen extends Screen {
                 : Component.translatable("gui.questnpc.journal.refresh");
         Button refreshBtn = Button.builder(refreshLbl, btn -> {
             if (refreshCooldownTicks > 0) return;
-            ModNetwork.INSTANCE.sendToServer(new RequestJournalRefreshPacket());
+            ClientPlayNetworking.send(new RequestJournalRefreshPacket());
             refreshCooldownTicks = REFRESH_COOLDOWN_TICKS;
             // Reinit чтобы кнопка задизаблилась визуально; данные обновятся через server roundtrip.
             this.rebuild();
@@ -179,7 +182,7 @@ public class PlayerQuestJournalScreen extends Screen {
         Button b = Button.builder(label, btn -> {
             if (abandonCooldownTicks > 0) return;
             if (inConfirm) {
-                ModNetwork.INSTANCE.sendToServer(new RequestJournalAbandonPacket(
+                ClientPlayNetworking.send(new RequestJournalAbandonPacket(
                         entry.questKey().npcUuid(), entry.questKey().questId()));
                 this.abandonConfirmIdx = -1;
                 // Кэш обновится через server-side SyncPlayerQuestProgressPacket; пока reinit'нём,

@@ -1,9 +1,11 @@
 package com.questnpc.client.model;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.questnpc.QuestNPCLogger;
-import net.minecraftforge.fml.loading.FMLPaths;
+import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -17,6 +19,7 @@ import java.util.*;
  * Сканирует папку config/questnpc/custom_models/ на .geo.json файлы,
  * хранит список доступных моделей и проверяет наличие текстур.
  */
+@Environment(EnvType.CLIENT)
 public final class CustomModelManager {
 
     /** Относительный путь к папке кастомных моделей внутри config/. */
@@ -44,7 +47,7 @@ public final class CustomModelManager {
      * Возвращает путь к папке кастомных моделей.
      */
     public Path getModelsDirectory() {
-        return FMLPaths.CONFIGDIR.get().resolve(MODELS_DIR);
+        return FabricLoader.getInstance().getConfigDir().resolve(MODELS_DIR);
     }
 
     /**

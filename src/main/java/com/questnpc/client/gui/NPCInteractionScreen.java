@@ -1,7 +1,9 @@
 package com.questnpc.client.gui;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import com.questnpc.entity.QuestNPCEntity;
-import com.questnpc.network.ModNetwork;
 import com.questnpc.network.OpenNPCQuestsPacket;
 import com.questnpc.network.OpenNPCTradePacket;
 import net.minecraft.client.gui.GuiGraphics;
@@ -10,6 +12,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 
+@Environment(EnvType.CLIENT)
 public class NPCInteractionScreen extends Screen {
     private final QuestNPCEntity npc;
     private float xMouse;
@@ -38,7 +41,7 @@ public class NPCInteractionScreen extends Screen {
                 // Просто шлем пакет на сервер.
                 // Сервер сам пришлет команду закрыть это меню и открыть торги.
                 // МЫ БОЛЬШЕ НЕ ВЫЗЫВАЕМ this.onClose() ЗДЕСЬ!
-                ModNetwork.INSTANCE.sendToServer(new OpenNPCTradePacket(npc.getId()));
+                ClientPlayNetworking.send(new OpenNPCTradePacket(npc.getId()));
             }
         }).bounds(startX, startY, buttonWidth, buttonHeight).build();
 
@@ -51,7 +54,7 @@ public class NPCInteractionScreen extends Screen {
         // НЕ onClose — сервер пришлёт OpenPlayerQuestListPacket который сам откроет PlayerQuestScreen.
         Button questsButton = Button.builder(Component.literal("Квесты"), button -> {
             if (this.minecraft.player != null) {
-                ModNetwork.INSTANCE.sendToServer(new OpenNPCQuestsPacket(npc.getId()));
+                ClientPlayNetworking.send(new OpenNPCQuestsPacket(npc.getId()));
             }
         }).bounds(startX, startY + spacing, buttonWidth, buttonHeight).build();
         this.addRenderableWidget(questsButton);

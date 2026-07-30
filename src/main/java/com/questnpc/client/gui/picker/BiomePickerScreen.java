@@ -1,5 +1,7 @@
 package com.questnpc.client.gui.picker;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -22,6 +24,7 @@ import java.util.function.Consumer;
  * Если игрок не в мире (main menu) — {@link #buildEntries()} вернёт пустой список,
  * который {@link BaseListPickerScreen} отрисует как "Not available in this world".
  */
+@Environment(EnvType.CLIENT)
 public class BiomePickerScreen extends BaseListPickerScreen<ResourceLocation> {
 
     public BiomePickerScreen(Screen parent,

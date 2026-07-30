@@ -1,5 +1,7 @@
 package com.questnpc.client.gui.picker;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import com.questnpc.client.gui.NPCMenuScreen;
 import com.questnpc.client.gui.widget.DarkButton;
 import net.minecraft.client.Minecraft;
@@ -35,6 +37,7 @@ import java.util.stream.Collectors;
  * @param <T> тип элемента (например, {@code ResourceLocation} для biome/structure,
  *            {@code TagKey<X>} для тегов).
  */
+@Environment(EnvType.CLIENT)
 public abstract class BaseListPickerScreen<T> extends Screen {
 
     protected static final int BG_FULL         = 0xFF0D1117;

@@ -1,5 +1,7 @@
 package com.questnpc.client.model;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import com.questnpc.entity.QuestNPCEntity;
 import net.minecraft.resources.ResourceLocation;
 import software.bernie.geckolib.model.GeoModel;
@@ -13,6 +15,7 @@ import software.bernie.geckolib.model.GeoModel;
  *   <li>Кастомная модель (modelType = "custom:...") — динамический путь к .geo.json и .png</li>
  * </ul>
  */
+@Environment(EnvType.CLIENT)
 public class QuestNPCGeoModel extends GeoModel<QuestNPCEntity> {
 
     // Плейсхолдерные пути для дефолтного режима (не используются при реальном рендере)

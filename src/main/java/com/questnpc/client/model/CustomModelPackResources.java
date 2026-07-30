@@ -1,5 +1,7 @@
 package com.questnpc.client.model;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import com.questnpc.QuestNPC;
 import com.questnpc.QuestNPCLogger;
 import net.minecraft.network.chat.Component;
@@ -30,6 +32,7 @@ import java.util.*;
  *       → {@code assets/questnpc/textures/custom/cool_kid.png}</li>
  * </ul>
  */
+@Environment(EnvType.CLIENT)
 public class CustomModelPackResources implements PackResources {
 
     private static final String PACK_ID = "questnpc_custom_models";

@@ -1,5 +1,7 @@
 package com.questnpc.client.gui.picker;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -21,6 +23,7 @@ import java.util.function.Consumer;
  * Structures — datapack registry, обязательно нужно подключение к миру.
  * Если игрок в main menu — empty-state placeholder из {@link BaseListPickerScreen}.
  */
+@Environment(EnvType.CLIENT)
 public class StructurePickerScreen extends BaseListPickerScreen<ResourceLocation> {
 
     public StructurePickerScreen(Screen parent,

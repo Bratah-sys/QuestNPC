@@ -10,8 +10,9 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import org.joml.Matrix4f;
 
 import java.util.*;
@@ -25,6 +26,7 @@ import java.util.*;
  *
  * Включается/выключается командой /npc_vis через сеть.
  */
+@Environment(EnvType.CLIENT)
 public class NPCDebugRenderer {
 
     public static volatile boolean enabled = false;
@@ -57,9 +59,7 @@ public class NPCDebugRenderer {
         return SCHED_PALETTE[Math.floorMod(slotIndex, SCHED_PALETTE.length)];
     }
 
-    @SubscribeEvent
-    public void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
+    public void onRenderLevel(WorldRenderContext event) {
         if (!enabled) return;
 
         Minecraft mc = Minecraft.getInstance();
@@ -71,8 +71,8 @@ public class NPCDebugRenderer {
         );
         if (npcs.isEmpty()) return;
 
-        PoseStack poseStack = event.getPoseStack();
-        Vec3 cameraPos = event.getCamera().getPosition();
+        PoseStack poseStack = event.matrixStack();
+        Vec3 cameraPos = event.camera().getPosition();
 
         poseStack.pushPose();
         poseStack.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);

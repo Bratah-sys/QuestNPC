@@ -1,7 +1,9 @@
 package com.questnpc.client.gui;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import com.questnpc.entity.QuestNPCEntity;
-import com.questnpc.network.ModNetwork;
 import com.questnpc.network.OpenNPCQuestsPacket;
 import com.questnpc.network.OpenPlayerQuestListPacket;
 import com.questnpc.network.QuestSnapshots.ObjectiveProgressSnapshot;
@@ -35,6 +37,7 @@ import java.util.List;
  *   <li>← Назад → возврат в {@link NPCInteractionScreen}</li>
  * </ul>
  */
+@Environment(EnvType.CLIENT)
 public class PlayerQuestScreen extends Screen {
 
     // Цветовая палитра — заимствована из NPCMenuScreen для консистентности.
@@ -183,7 +186,7 @@ public class PlayerQuestScreen extends Screen {
         Button b = Button.builder(
                 Component.translatable("gui.questnpc.player_quest.accept"),
                 btn -> {
-                    ModNetwork.INSTANCE.sendToServer(new RequestQuestAcceptPacket(npcEntityId, q.questId()));
+                    ClientPlayNetworking.send(new RequestQuestAcceptPacket(npcEntityId, q.questId()));
                     this.onClose();
                 })
                 .bounds(x, y, 84, 18).build();
@@ -195,7 +198,7 @@ public class PlayerQuestScreen extends Screen {
                 Component.translatable("gui.questnpc.player_quest.turn_in")
                         .copy().withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD),
                 btn -> {
-                    ModNetwork.INSTANCE.sendToServer(new RequestQuestTurnInPacket(npcEntityId, q.questId()));
+                    ClientPlayNetworking.send(new RequestQuestTurnInPacket(npcEntityId, q.questId()));
                     this.onClose();
                 })
                 .bounds(x, y, 84, 18).build();
@@ -209,9 +212,9 @@ public class PlayerQuestScreen extends Screen {
                 : Component.translatable("gui.questnpc.player_quest.abandon");
         Button b = Button.builder(label, btn -> {
             if (abandonConfirmIdx == dataIdx) {
-                ModNetwork.INSTANCE.sendToServer(new RequestQuestAbandonPacket(npcEntityId, q.questId()));
+                ClientPlayNetworking.send(new RequestQuestAbandonPacket(npcEntityId, q.questId()));
                 // После отказа — попросим сервер прислать свежий список
-                ModNetwork.INSTANCE.sendToServer(new OpenNPCQuestsPacket(npcEntityId));
+                ClientPlayNetworking.send(new OpenNPCQuestsPacket(npcEntityId));
                 this.onClose();
             } else {
                 this.abandonConfirmIdx = dataIdx;

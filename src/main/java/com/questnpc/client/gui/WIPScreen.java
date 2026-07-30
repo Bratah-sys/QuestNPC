@@ -1,5 +1,7 @@
 package com.questnpc.client.gui;
 
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import com.questnpc.client.gui.widget.DarkButton;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -9,6 +11,7 @@ import net.minecraft.network.chat.Component;
 /**
  * Экран-заглушка "В разработке" для кнопки загрузки из файла.
  */
+@Environment(EnvType.CLIENT)
 public class WIPScreen extends Screen {
 
     private final Screen parent;

@@ -2,7 +2,6 @@ package com.questnpc.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.questnpc.QuestNPC;
 import com.questnpc.QuestNPCLogger;
 import com.questnpc.client.model.CustomModelManager;
 import com.questnpc.client.model.QuestNPCGeoModel;
@@ -23,11 +22,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.EntityRenderersEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 
 import java.lang.reflect.Field;
@@ -41,7 +39,7 @@ import java.util.Map;
  * 2) Ванильный моб (modelEntityType = "minecraft:zombie" и т.д.) — фейковая entity через ванильный рендерер
  * 3) Кастомная модель (modelEntityType = "custom:cool_kid") — GeckoLib pipeline из .geo.json файлов
  */
-@Mod.EventBusSubscriber(modid = QuestNPC.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@Environment(EnvType.CLIENT)
 public class QuestNPCRenderer extends GeoEntityRenderer<QuestNPCEntity> {
 
     // ═══ Reflection: WalkAnimationState fields (cached once) ═══
@@ -251,7 +249,7 @@ public class QuestNPCRenderer extends GeoEntityRenderer<QuestNPCEntity> {
             fakeEntityCache.clear();
         }
 
-        EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(modelRL);
+        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(modelRL);
         if (type == null) return null;
 
         try {
@@ -339,9 +337,8 @@ public class QuestNPCRenderer extends GeoEntityRenderer<QuestNPCEntity> {
     // Регистрация
     // ═══════════════════════════════════════════════
 
-    @SubscribeEvent
-    public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
+    public static void registerRenderer() {
         QuestNPCLogger.info("Регистрация QuestNPCRenderer (GeckoLib hybrid) для сущности 'quest_npc'");
-        event.registerEntityRenderer(ModEntityTypes.QUEST_NPC.get(), QuestNPCRenderer::new);
+        EntityRendererRegistry.register(ModEntityTypes.QUEST_NPC, QuestNPCRenderer::new);
     }
 }
