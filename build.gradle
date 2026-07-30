@@ -13,31 +13,6 @@ java {
     toolchain.languageVersion = JavaLanguageVersion.of(17)
 }
 
-// ---------------------------------------------------------------------------
-// PORT-QUARANTINE
-// Пути, ещё не портированные на Fabric, исключаются из компиляции.
-// Каждая фаза порта снимает свои пути; наличие этого блока в итоговом коде
-// означает незаконченный порт. Файлы физически не перемещаются — оригинал
-// любого из них доступен через `git show main:src/main/java/<путь>`.
-// ---------------------------------------------------------------------------
-sourceSets.main.java {
-    exclude 'com/questnpc/capability/QuestRegistry.java'
-    exclude 'com/questnpc/client/ClientEvents.java'
-    exclude 'com/questnpc/client/ClientJournalCache.java'
-    exclude 'com/questnpc/client/ModKeyBindings.java'
-    exclude 'com/questnpc/client/debug/**'
-    exclude 'com/questnpc/client/gui/**'
-    exclude 'com/questnpc/client/model/**'
-    exclude 'com/questnpc/client/renderer/**'
-    exclude 'com/questnpc/commands/**'
-    exclude 'com/questnpc/entity/**'
-    exclude 'com/questnpc/events/**'
-    exclude 'com/questnpc/item/**'
-    exclude 'com/questnpc/loot/**'
-    exclude 'com/questnpc/network/**'
-}
-// ─── конец PORT-QUARANTINE ───
-
 repositories {
     // GeckoLib
     maven {
