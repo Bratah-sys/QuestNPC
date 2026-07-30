@@ -3,9 +3,8 @@ package com.questnpc.capability;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraftforge.common.util.INBTSerializable;
 
-import javax.annotation.Nullable;
+import org.jetbrains.annotations.Nullable;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -21,7 +20,7 @@ import java.util.Set;
  *   <li>{@code startedAt} — когда квест был принят (для будущей UI/journal)</li>
  * </ul>
  *
- * <p>Сериализуется через Forge Capability в {@link PlayerQuestProvider}.
+ * <p>Крепится к игроку и сериализуется через {@link PlayerQuestAttachment}.
  *
  * <p>Согласовано (decision §5 от 2026-05-25): once-per-player — completed квесты
  * не предлагаются повторно (нет cooldown).
@@ -29,7 +28,7 @@ import java.util.Set;
  * <p>Согласовано (decision §2 от 2026-05-25): silent cleanup orphaned —
  * админ удалил квест → {@link #cleanupOrphaned(Set)} тихо убирает из active.
  */
-public class PlayerQuestProgress implements INBTSerializable<CompoundTag> {
+public class PlayerQuestProgress {
 
     private final Map<QuestKey, Map<String, Long>> active = new HashMap<>();
     private final Map<QuestKey, Long> completed = new HashMap<>();
@@ -140,7 +139,6 @@ public class PlayerQuestProgress implements INBTSerializable<CompoundTag> {
     // NBT serialization
     // -------------------------------------------------------------------------
 
-    @Override
     public CompoundTag serializeNBT() {
         CompoundTag root = new CompoundTag();
 
@@ -178,7 +176,6 @@ public class PlayerQuestProgress implements INBTSerializable<CompoundTag> {
         return root;
     }
 
-    @Override
     public void deserializeNBT(CompoundTag nbt) {
         active.clear();
         completed.clear();
