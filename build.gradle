@@ -1,67 +1,45 @@
 plugins {
-    id 'net.minecraftforge.gradle' version '[6.0.16,6.2)'
+    id 'net.fabricmc.fabric-loom-remap' version '1.17.17'
 }
 
 version = mod_version
 group = mod_group
-archivesBaseName = mod_id
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(17)
-
-minecraft {
-    mappings channel: mappings_channel, version: mappings_version
-
-    copyIdeResources = true
-
-    runs {
-        configureEach {
-            workingDirectory project.file('run')
-
-            property 'forge.logging.markers', 'REGISTRIES'
-            property 'forge.logging.console.level', 'debug'
-
-            // Mixin remapping (Curios, Patchouli, Structure Gel используют mixin)
-            property 'mixin.env.remapRefMap', 'true'
-            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
-
-            // Отключить примеры GeckoLib
-            property 'geckolib.disable_examples', 'true'
-
-            mods {
-                "${mod_id}" {
-                    source sourceSets.main
-                }
-            }
-        }
-
-        client {
-            property 'forge.enabledGameTestNamespaces', mod_id
-        }
-
-        server {
-            property 'forge.enabledGameTestNamespaces', mod_id
-            args '--nogui'
-        }
-
-        data {
-            args '--mod', mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
-        }
-    }
+base {
+    archivesName = mod_id
 }
 
-sourceSets.main.resources { srcDir 'src/generated/resources' }
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(17)
+}
+
+// ---------------------------------------------------------------------------
+// PORT-QUARANTINE
+// Пути, ещё не портированные на Fabric, исключаются из компиляции.
+// Каждая фаза порта снимает свои пути; наличие этого блока в итоговом коде
+// означает незаконченный порт. Файлы физически не перемещаются — оригинал
+// любого из них доступен через `git show main:src/main/java/<путь>`.
+// ---------------------------------------------------------------------------
+sourceSets.main.java {
+    exclude 'com/questnpc/block/**'
+    exclude 'com/questnpc/capability/**'
+    exclude 'com/questnpc/client/ClientEvents.java'
+    exclude 'com/questnpc/client/ClientJournalCache.java'
+    exclude 'com/questnpc/client/ModKeyBindings.java'
+    exclude 'com/questnpc/client/debug/**'
+    exclude 'com/questnpc/client/gui/**'
+    exclude 'com/questnpc/client/model/**'
+    exclude 'com/questnpc/client/renderer/**'
+    exclude 'com/questnpc/commands/**'
+    exclude 'com/questnpc/entity/**'
+    exclude 'com/questnpc/events/**'
+    exclude 'com/questnpc/item/**'
+    exclude 'com/questnpc/loot/**'
+    exclude 'com/questnpc/network/**'
+}
+// ─── конец PORT-QUARANTINE ───
 
 repositories {
-    // Bookshelf + Patchouli
-    maven {
-        name = 'BlameJared'
-        url = 'https://maven.blamejared.com'
-    }
-    // Curios API
-    maven {
-        name = 'Illusive Soulworks'
-        url = 'https://maven.theillusivec4.top/'
-    }
     // GeckoLib
     maven {
         name = 'GeckoLib'
@@ -71,55 +49,59 @@ repositories {
             includeGroup("com.eliotlash.mclib")
         }
     }
-    // Structure Gel API
+    // Trinkets — берётся с Modrinth, а НЕ с maven.terraformersmc.com.
+    // Артефакт на TerraformersMC (238 498 байт) отличается от релизного (238 532):
+    // в нём @Shadow-члены миксинов остались в Yarn-именах (`hovered` вместо `field_22762`),
+    // из-за чего ClickableWidgetMixin не применяется в dev-среде на официальных
+    // Mojang mappings — «@Shadow field hovered was not located in AbstractWidget».
+    // Релизный jar статически ремапнут в intermediary и работает.
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Modrinth'
+                url = 'https://api.modrinth.com/maven'
+            }
+        }
+        filter {
+            includeGroup 'maven.modrinth'
+        }
+    }
+    // Cardinal Components — зависимость Trinkets. В релизном jar она лежит внутри
+    // (Jar-in-Jar), но вложенные jar'ы разворачиваются только в продакшене; в dev-запуске
+    // их надо объявить явно, иначе Loader не разрешит зависимости Trinkets.
+    // Суффикс /releases обязателен — без него репозиторий отдаёт 404.
     maven {
-        name = 'Modding Legacy'
-        url = 'https://maven.moddinglegacy.com/maven'
+        name = 'Ladysnake Libs'
+        url = 'https://maven.ladysnake.org/releases'
     }
 }
 
 dependencies {
-    minecraft "net.minecraftforge:forge:${forge_version}"
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings loom.officialMojangMappings()
 
-    // Bookshelf
-    implementation fg.deobf("net.darkhax.bookshelf:Bookshelf-Forge-${minecraft_version}:${bookshelf_version}")
+    modImplementation "net.fabricmc:fabric-loader:${loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
 
-    // Curios API
-    compileOnly fg.deobf("top.theillusivec4.curios:curios-forge:${curios_version}:api")
-    runtimeOnly fg.deobf("top.theillusivec4.curios:curios-forge:${curios_version}")
+    // GeckoLib — ровно та же версия, что стояла на Forge (4.2.1)
+    modImplementation "software.bernie.geckolib:geckolib-fabric-${minecraft_version}:${geckolib_version}"
+    implementation "com.eliotlash.mclib:mclib:${mclib_version}"
 
-    // GeckoLib
-    implementation fg.deobf("software.bernie.geckolib:geckolib-forge-${minecraft_version}:${geckolib_version}")
-
-    // Patchouli
-    compileOnly fg.deobf("vazkii.patchouli:Patchouli:${patchouli_version}:api")
-    runtimeOnly fg.deobf("vazkii.patchouli:Patchouli:${patchouli_version}")
-
-    // Structure Gel API
-    implementation fg.deobf("com.legacy:structure-gel:${structure_gel_version}")
-
-    // PTDialogue — vendored jar для будущей Dialog-фичи (см. libs/PTDialogue-0.1.2-1.20.1-forge.jar).
-    // Исходник: CurseForge file 7821204 (mod id 1494026), залит автором 2026-03-27.
-    // Используем CurseForge-jar вместо сборки из репо т.к. ветка port/1.20.1Forge на GitHub
-    // не содержит client/-исходников (опубликованный jar содержит — артефакты разошлись).
-    implementation fg.deobf(files('libs/PTDialogue-0.1.2-1.20.1-forge.jar'))
+    // Trinkets — замена Curios; Cardinal Components приходит внутри jar (Jar-in-Jar)
+    modImplementation "maven.modrinth:trinkets:${trinkets_version}"
+    modImplementation "dev.onyxstudios.cardinal-components-api:cardinal-components-base:${cca_version}"
+    modImplementation "dev.onyxstudios.cardinal-components-api:cardinal-components-entity:${cca_version}"
 }
 
-jar {
-    manifest {
-        attributes([
-            'Specification-Title'   : mod_id,
-            'Specification-Vendor'  : mod_authors,
-            'Specification-Version' : '1',
-            'Implementation-Title'  : project.name,
-            'Implementation-Version': project.jar.archiveVersion,
-            'Implementation-Vendor' : mod_authors,
-        ])
-    }
+processResources {
+    inputs.property 'version', project.version
 
-    finalizedBy 'reobfJar'
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+    options.release = 17
 }
