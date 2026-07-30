@@ -3,8 +3,12 @@
   "minVersion": "0.8",
   "package": "com.questnpc.mixin",
   "compatibilityLevel": "JAVA_17",
-  "mixins": [],
-  "client": [],
+  "mixins": [
+    "LootTableMixin"
+  ],
+  "client": [
+    "client.ModResourcePackCreatorMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }
