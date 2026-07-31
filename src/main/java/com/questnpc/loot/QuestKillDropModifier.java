@@ -9,7 +9,6 @@ import com.questnpc.entity.quest.QuestDefinition;
 import com.questnpc.entity.quest.QuestObjective;
 import com.questnpc.entity.quest.objective.BringObjective;
 import com.questnpc.entity.quest.objective.KillObjective;
-import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
@@ -17,6 +16,7 @@ import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 
 import java.util.HashSet;
+import java.util.function.Consumer;
 
 /**
  * Quest-locked drops: добавление предметов в лут по активным квестам убийцы.
@@ -41,7 +41,7 @@ public final class QuestKillDropModifier {
 
     private QuestKillDropModifier() {}
 
-    public static void applyQuestDrops(ObjectArrayList<ItemStack> generatedLoot, LootContext context) {
+    public static void applyQuestDrops(Consumer<ItemStack> generatedLoot, LootContext context) {
         // v2.9.7 hotfix: KILLER_ENTITY может быть null для проектильных смерти (стрелы и др.) —
         // fallback на LAST_DAMAGE_PLAYER (vanilla: последний игрок нанёсший урон).
         ServerPlayer player = null;
@@ -73,7 +73,7 @@ public final class QuestKillDropModifier {
                     // Skip если objective уже выполнен — избежание infinite-farm
                     if (prog.getProgress(key, obj.getId()) >= obj.getMaxProgress()) continue;
                     ItemStack drop = ko.getLootDrop().copy();
-                    generatedLoot.add(drop);
+                    generatedLoot.accept(drop);
                     QuestNPCLogger.debug("Quest-drop: added kill-drop {} (quest {} obj {}) for {} kill {}",
                             drop, q.getId(), obj.getId(),
                             playerFinal.getName().getString(),
@@ -88,7 +88,7 @@ public final class QuestKillDropModifier {
                     if (bo.checkInventoryCount(playerFinal) >= bo.getCount()) continue;
                     ItemStack drop = bo.getStack().copy();
                     drop.setCount(1);
-                    generatedLoot.add(drop);
+                    generatedLoot.accept(drop);
                     QuestNPCLogger.debug("Quest-drop: added bring-source drop {} (quest {} obj {}) for {} kill {}",
                             drop, q.getId(), obj.getId(),
                             playerFinal.getName().getString(),

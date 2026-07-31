@@ -166,6 +166,7 @@ public class QuestNPCRenderer extends GeoEntityRenderer<QuestNPCEntity> {
         float limbSwing = entity.walkAnimation.position(partialTick);
         if (limbSwingAmount > 1.0F) limbSwingAmount = 1.0F;
 
+
         poseStack.mulPose(com.mojang.math.Axis.YN.rotationDegrees(bodyYaw));
         poseStack.scale(-1.0F, -1.0F, 1.0F);
         poseStack.translate(0.0F, -1.501F, 0.0F);

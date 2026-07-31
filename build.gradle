@@ -13,6 +13,15 @@ java {
     toolchain.languageVersion = JavaLanguageVersion.of(17)
 }
 
+loom {
+    runs {
+        configureEach {
+            // Паритет с форджевой run-конфигурацией: не грузить примеры GeckoLib.
+            vmArg '-Dgeckolib.disable_examples=true'
+        }
+    }
+}
+
 repositories {
     // GeckoLib
     maven {

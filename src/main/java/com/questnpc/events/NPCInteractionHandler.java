@@ -29,6 +29,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.EntityHitResult;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -71,8 +73,14 @@ public final class NPCInteractionHandler {
     // -------------------------------------------------------------------------
 
     private static InteractionResult onEntityInteract(Player player, Level level, InteractionHand hand,
-                                                      Entity target, net.minecraft.world.phys.EntityHitResult hit) {
+                                                      Entity target, @Nullable EntityHitResult hit) {
         if (level.isClientSide()) return InteractionResult.PASS;
+        // Один правый клик по сущности порождает ДВА серверных пакета — INTERACT_AT и INTERACT, —
+        // и Fabric эмитит колбэк на каждый: с непустым hitResult и с null соответственно.
+        // Форджевый PlayerInteractEvent.EntityInteract соответствовал второму, поэтому первый
+        // пропускаем. Без этого сессия меню открывалась дважды, а закрытие первого экрана
+        // тут же убивало сессию второго, и Apply отклонялся как «нет активной сессии».
+        if (hit != null) return InteractionResult.PASS;
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         if (player.isSpectator()) return InteractionResult.PASS;
         if (!(target instanceof QuestNPCEntity npc)) return InteractionResult.PASS;
